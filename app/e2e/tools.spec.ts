@@ -138,3 +138,18 @@ test('rejects invalid file and fits mobile layout', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('not a valid PDF')
   await expect(page.getByRole('button',{name:'Merge PDFs'})).toBeDisabled()
 })
+
+
+test('filtered tool rows have no unused grid cells', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  for (const [category, count] of [['Image', 5], ['Compression', 2], ['PDF', 6], ['Conversion', 3]] as const) {
+    await page.getByRole('button', { name: category, exact: true }).click()
+    await expect(page.locator('.tool-card')).toHaveCount(count)
+    const grid = await page.locator('.tool-grid').boundingBox()
+    const last = await page.locator('.tool-card').last().boundingBox()
+    expect(grid).not.toBeNull()
+    expect(last).not.toBeNull()
+    expect(Math.abs((grid!.x + grid!.width - 1) - (last!.x + last!.width))).toBeLessThan(2)
+  }
+})

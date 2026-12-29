@@ -63,8 +63,8 @@
 .search:focus-within { border-color: #777; }
 .search input { border: 0; outline: 0; background: transparent; width: 100%; min-width: 0; color: var(--text); font-size: 13px; }
 .search input:focus-visible { outline: none; }
-.tool-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--border); gap: 1px; }
-.tool-card { display: flex; gap: 15px; align-items: flex-start; min-height: 130px; padding: 21px 17px; background: #0d0d0d; transition: background .18s; }
+.tool-grid { display: flex; flex-wrap: wrap; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--border); gap: 1px; }
+.tool-card { flex: 1 1 calc((100% - 2px) / 3); min-width: 0; display: flex; gap: 15px; align-items: flex-start; min-height: 130px; padding: 21px 17px; background: #0d0d0d; transition: background .18s; }
 .tool-card:hover { background: #181818; }
 .tool-card:focus-visible { outline-offset: -3px; z-index: 1; }
 .tool-icon { color: #d4d4d4; flex-shrink: 0; margin-top: 3px; }
@@ -74,7 +74,7 @@
 .tool-format { display: block; color: #919191; font-size: 10px; margin-top: 12px; }
 .tool-arrow { color: #737373; margin-top: 4px; transition: transform .18s,color .18s; flex-shrink: 0; }
 .tool-card:hover .tool-arrow { color: white; transform: translateX(3px); }
-.empty-search { grid-column: 1/-1; padding: 40px; background: var(--card); text-align: center; display: flex; flex-direction: column; align-items: center; gap: 16px; color: var(--secondary-text); }
+.empty-search { flex: 1 1 100%; padding: 40px; background: var(--card); text-align: center; display: flex; flex-direction: column; align-items: center; gap: 16px; color: var(--secondary-text); }
 .how-section { padding-block: 8px 64px; }
 .steps { display: grid; grid-template-columns: repeat(3,1fr); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
 .step { padding: 25px 28px 27px 0; }
@@ -182,7 +182,7 @@
   .hero-copy { max-width: 620px; }
   .hero h1 { font-size: clamp(42px,8vw,60px); }
   .local-diagram { max-width: 570px; }
-  .tool-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .tool-card { flex-basis: calc((100% - 1px) / 2); }
   .directory-controls { flex-direction: column; align-items: stretch; gap: 12px; }
   .search { max-width: none; flex: none; }
   .navigation { gap: 16px; }
@@ -207,7 +207,7 @@
   .diagram-node { flex-basis: 60px; }
   .diagram-icon { width: 54px; height: 59px; }
   .diagram-wire { margin-top: 29px; }
-  .tool-grid { grid-template-columns: 1fr; }
+  .tool-card { flex-basis: 100%; }
   .tool-card { min-height: 110px; padding: 18px 15px; gap: 16px; }
   .tool-card p { min-height: auto; }
   .section-heading { align-items: start; flex-direction: column; gap: 12px; }

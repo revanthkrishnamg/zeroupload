@@ -45,3 +45,9 @@ app/src/
 ## Limitations
 
 This is a functional MVP, not a completed security audit. PDF passwords/encryption are unsupported, page reconstruction can alter interactive PDF features and invalidate digital signatures, and malformed or complex documents may fail. Large documents are bounded by browser memory and a 150 MiB per-file admission limit; image canvases have size limits. A dedicated offline/PWA release, office formats, strong PDF compression that preserves searchable text, and audio/video tooling are future work.
+
+## Deploy to GitHub Pages
+
+In repository **Settings → Pages**, select **GitHub Actions** as the publishing source. In **Actions**, select **Deploy ZeroUpload to GitHub Pages**, choose **Run workflow**, and run it from `main`. The workflow builds the static app using the `/zeroupload/` base path and publishes only `app/dist`. Repeat this workflow after changes to publish a new release. Local development continues to use the normal root path.
+
+Expected address: https://revanthkrishnamg.github.io/zeroupload/
