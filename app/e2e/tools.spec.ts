@@ -153,3 +153,21 @@ test('filtered tool rows have no unused grid cells', async ({ page }) => {
     expect(Math.abs((grid!.x + grid!.width - 1) - (last!.x + last!.width))).toBeLessThan(2)
   }
 })
+
+test('header keeps only the main navigation links on desktop and mobile', async ({ page }) => {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/')
+    const header = page.getByRole('banner')
+    const nav = header.getByRole('navigation', { name: 'Main navigation' })
+    await expect(header.getByRole('link', { name: 'ZeroUpload home' })).toBeVisible()
+    await expect(nav.getByRole('link')).toHaveCount(3)
+    await expect(nav.getByRole('link', { name: 'All Tools' })).toHaveAttribute('href', '#tools')
+    await expect(nav.getByRole('link', { name: 'How It Works' })).toHaveAttribute('href', '#how-it-works')
+    await expect(nav.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '#privacy')
+    await expect(header.getByRole('link')).toHaveCount(4)
+    await expect(header.getByRole('link', { name: 'GitHub' })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Inspect the source' })).toHaveAttribute('href', 'https://github.com/revanthkrishnamg/zeroupload')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+  }
+})
