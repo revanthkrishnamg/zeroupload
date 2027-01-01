@@ -3,12 +3,13 @@
 ## Functional
 
 - Select or drag and drop supported local PDF, JPG, PNG and WebP files.
-- Search and filter a directory of nine implemented tools.
+- Search and filter a directory of ten implemented tools.
 - Merge PDF files in selected order; split by page range or into individual files.
 - Reorder, rotate and remove PDF pages.
 - Create a PDF from images or export selected PDF pages as images.
 - Compress a PDF using explicit image-based conversion consent.
 - Compress, convert and resize images, with adjustable format, quality and dimensions.
+- Crop one image using a visual rectangular selection or exact original-pixel coordinates; preview, reset, validate and export the cropped image.
 - Display processing progress, actionable errors and downloadable results.
 
 ## Non-functional

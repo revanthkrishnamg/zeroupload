@@ -27,8 +27,9 @@ ZeroUpload uses the browser as the processing environment. A static host supplie
 | Compress Image | Reduce image size using adjustable JPG or WebP quality. |
 | Convert Image | Convert between JPG, PNG and WebP. |
 | Resize Image | Set output dimensions, optionally preserving the original aspect ratio. |
+| Crop Image | Select a rectangular region visually or enter exact pixel coordinates; export the cropped image. |
 
-Image tools support batch processing. The workspace provides drag-and-drop selection, file details, previews, processing settings, progress, cancellation, errors and downloadable results. Compression returns the original file when the generated result is not smaller.
+Image conversion, resizing, compression and image-to-PDF support multiple inputs. Crop Image processes one image at a time. The workspace provides drag-and-drop selection, file details, previews, processing settings, progress, cancellation, errors and downloadable results. Compression returns the original file when the generated result is not smaller.
 
 > **PDF compression trade-off:** the current implementation creates an image-based PDF. This can remove selectable text, links, forms and signatures. Users must explicitly confirm this conversion before processing. It is not lossless compression.
 
@@ -76,7 +77,16 @@ The merge operation illustrates the separation between application UI and proces
 - [`pdf-core.ts`](app/src/lib/pdf-core.ts) uses `PDFDocument.load()`, `copyPages()`, `addPage()` and `save()` from pdf-lib to parse the input PDFs and construct a new PDF.
 - The worker sends the output Blob back to the interface, which presents a local download.
 
-PDF-to-image and PDF compression instead use [`pdf-render.ts`](app/src/lib/pdf-render.ts) to render pages to Canvas, then encode images or embed JPEGs into a new PDF. [`images.ts`](app/src/lib/images.ts) decodes selected images, draws them to Canvas and uses `canvas.toBlob()` for conversion, resizing and compression.
+PDF-to-image and PDF compression instead use [`pdf-render.ts`](app/src/lib/pdf-render.ts) to render pages to Canvas, then encode images or embed JPEGs into a new PDF. [`images.ts`](app/src/lib/images.ts) decodes selected images, draws them to Canvas and uses `canvas.toBlob()` for conversion, resizing, compression and cropping.
+
+### Example: cropping an image
+
+- [`ToolWorkspace.tsx`](app/src/pages/ToolWorkspace.tsx) reads the selected image's decoded dimensions and owns its crop settings. The default selection covers the full image.
+- [`CropPreview.tsx`](app/src/components/CropPreview.tsx) displays a temporary local object URL. Drag in any direction to select a region; the coordinate controls provide a keyboard-accessible alternative.
+- [`crop.ts`](app/src/lib/crop.ts) maps scaled preview coordinates back to original image pixels and validates the crop bounds.
+- [`images.ts`](app/src/lib/images.ts) uses the nine-argument form of Canvas `drawImage()` to copy the source rectangle into a new canvas, then encodes a downloadable JPG, PNG or WebP Blob.
+
+The original file is not modified, and no file data is uploaded. Crop dimensions are in original pixels, independent of screen size. The editor selects rectangular regions only.
 
 ## Privacy and security
 
@@ -131,10 +141,12 @@ zeroupload/
 │   ├── src/
 │   │   ├── components/     # Header, file inputs, previews, settings, reusable UI
 │   │   ├── pages/          # Landing page and tool workspace
+│   │   ├── hooks/          # Local object URL lifecycle
 │   │   ├── lib/
 │   │   │   ├── tools.ts       # Tool registry and categories
 │   │   │   ├── types.ts       # Shared types, settings and helpers
 │   │   │   ├── validation.ts # File checks
+│   │   │   ├── crop.ts       # Crop geometry and coordinate validation
 │   │   │   ├── process.ts    # Processing dispatcher
 │   │   │   ├── pdf.worker.ts # Dedicated PDF worker
 │   │   │   ├── pdf-core.ts   # PDF manipulation
@@ -177,7 +189,7 @@ npm run test:e2e
 
 - `npm ci` installs the dependency versions from the lockfile.
 - `npm run build` type-checks the project and bundles the static app into `app/dist/`.
-- `npm test` checks PDF operations, page ranges and file validation.
+- `npm test` checks PDF operations, page ranges, file validation and crop geometry.
 - `npm run test:e2e` tests the built application in Chromium, including tool output, downloads, invalid file handling, responsive layouts and unexpected network activity.
 - `npm run preview` serves the production build for a local review.
 
@@ -210,7 +222,7 @@ The [deployment workflow](.github/workflows/deploy.yml) installs dependencies, b
 ## Roadmap
 
 - Improve PDF compression while preserving text and vector content.
-- Add explicit metadata removal, image cropping and more document tools.
+- Add explicit metadata removal, image rotation and more document tools.
 - Introduce reusable local document preparation workflows and output size validation.
 - Build a downloadable/offline release with locally available assets.
 - Expand automated privacy checks, dependency auditing and cross-browser tests.
