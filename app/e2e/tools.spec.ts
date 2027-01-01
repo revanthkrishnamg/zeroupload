@@ -140,17 +140,36 @@ test('rejects invalid file and fits mobile layout', async ({ page }) => {
 })
 
 
-test('filtered tool rows have no unused grid cells', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/')
-  for (const [category, count] of [['Image', 6], ['Compression', 2], ['PDF', 6], ['Conversion', 3]] as const) {
-    await page.getByRole('button', { name: category, exact: true }).click()
-    await expect(page.locator('.tool-card')).toHaveCount(count)
-    const grid = await page.locator('.tool-grid').boundingBox()
-    const last = await page.locator('.tool-card').last().boundingBox()
-    expect(grid).not.toBeNull()
-    expect(last).not.toBeNull()
-    expect(Math.abs((grid!.x + grid!.width - 1) - (last!.x + last!.width))).toBeLessThan(2)
+test('tool cards keep consistent columns across filters and screen sizes', async ({ page }) => {
+  for (const [width, columns] of [[1440, 3], [768, 2], [390, 1]] as const) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/')
+    const grid = page.locator('.tool-grid')
+    const cards = page.locator('.tool-card')
+    for (const [category, count] of [['All tools', 10], ['Image', 6], ['Compression', 2], ['PDF', 6], ['Conversion', 3]] as const) {
+      await page.getByRole('button', { name: category, exact: true }).click()
+      await expect(cards).toHaveCount(count)
+      const layout = await grid.evaluate(element => {
+        const { columnGap, gridTemplateColumns } = getComputedStyle(element)
+        const bounds = element.getBoundingClientRect()
+        return { width: bounds.width, x: bounds.x, gap: parseFloat(columnGap), columns: gridTemplateColumns.split(' ').length }
+      })
+      expect(layout.columns).toBe(columns)
+      const expectedWidth = (layout.width - (columns - 1) * layout.gap) / columns
+      for (let i = 0; i < count; i++) {
+        const card = (await cards.nth(i).boundingBox())!
+        expect(Math.abs(card.width - expectedWidth)).toBeLessThan(1)
+        const expectedX = layout.x + (i % columns) * (expectedWidth + layout.gap)
+        expect(Math.abs(card.x - expectedX)).toBeLessThan(1)
+      }
+    }
+    await page.getByRole('textbox', { name: 'Search tools' }).fill('no matching tools')
+    await expect(cards).toHaveCount(0)
+    const empty = page.locator('.empty-search')
+    await expect(empty).toBeVisible()
+    expect(Math.abs((await empty.boundingBox())!.width - (await grid.boundingBox())!.width)).toBeLessThan(1)
+    await page.getByRole('button', { name: 'Reset filters' }).click()
+    await expect(cards).toHaveCount(10)
   }
 })
 
