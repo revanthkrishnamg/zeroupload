@@ -2,14 +2,16 @@ export type OutputFile = { name: string; blob: Blob; note?: string }
 export type Progress = (completed: number, total: number, message: string) => void
 export type PageItem = { number: number; rotation: number; preview?: string }
 export type ImageFormat = 'image/jpeg' | 'image/png' | 'image/webp'
+export type ImageDimensions = { width: number; height: number }
+export type CropRegion = ImageDimensions & { x: number; y: number }
 export type Settings = {
   range: string; splitMode: 'extract' | 'individual'; dpi: number; quality: number;
   format: ImageFormat; width: number; height: number; keepAspect: boolean;
-  pages: PageItem[]; confirmRaster: boolean;
+  pages: PageItem[]; confirmRaster: boolean; crop: CropRegion | null;
 }
 export const defaultSettings: Settings = {
   range: '', splitMode: 'extract', dpi: 120, quality: .72, format: 'image/jpeg',
-  width: 1200, height: 1200, keepAspect: true, pages: [], confirmRaster: false,
+  width: 1200, height: 1200, keepAspect: true, pages: [], confirmRaster: false, crop: null,
 }
 export const outputName = (name: string, suffix: string, extension: string) => name.replace(/\.[^.]+$/, '') + suffix + '.' + extension
 export const imageExtension = (format: ImageFormat) => format === 'image/jpeg' ? 'jpg' : format === 'image/png' ? 'png' : 'webp'
