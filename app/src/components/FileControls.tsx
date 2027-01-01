@@ -1,18 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { ChangeEvent, DragEvent } from 'react'
 import { ArrowDown, ArrowUp, Download, FileText, Image as ImageIcon, Plus, Upload, X, ExternalLink } from 'lucide-react'
 import type { OutputFile } from '../lib/types'
 import { formatSize } from '../lib/types'
+import { useObjectUrl } from '../hooks/useObjectUrl'
 
 export type SelectedFile = { id: number; file: File }
-function useObjectUrl(blob: Blob) {
-  const [url, setUrl] = useState('')
-  useEffect(() => {
-    const value = URL.createObjectURL(blob); setUrl(value)
-    return () => URL.revokeObjectURL(value)
-  }, [blob])
-  return url
-}
 export function FilePicker({ kind, multiple, hasFiles, disabled, add }: { kind: 'pdf' | 'image'; multiple: boolean; hasFiles: boolean; disabled: boolean; add: (files: File[]) => void }) {
   const [drag, setDrag] = useState(false)
   const input = useRef<HTMLInputElement>(null)
@@ -45,5 +38,5 @@ export function FileRow({ item, index, length, disabled, move, remove }: { item:
 }
 export function ResultRow({ result }: { result: OutputFile }) {
   const url = useObjectUrl(result.blob)
-  return <li className="result-row"><FileText size={24} strokeWidth={1.5}/><div className="file-info"><strong>{result.name}</strong><small className="mono">{formatSize(result.blob.size)}</small>{result.note && <p>{result.note}</p>}</div>{url && <a className="button secondary" download={result.name} href={url}><Download size={16}/> Download</a>}</li>
+  return <li className="result-row">{url && result.blob.type.startsWith('image/') ? <div className="file-thumbnail"><img src={url} alt="Generated image preview"/></div> : <FileText size={24} strokeWidth={1.5}/>}<div className="file-info"><strong>{result.name}</strong><small className="mono">{formatSize(result.blob.size)}</small>{result.note && <p>{result.note}</p>}</div>{url && <a className="button secondary" download={result.name} href={url}><Download size={16}/> Download</a>}</li>
 }

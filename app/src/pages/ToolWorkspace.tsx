@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, CheckCircle2, LoaderCircle, ShieldCheck } from '
 import { FilePicker, FileRow, ResultRow } from '../components/FileControls'
 import type { SelectedFile } from '../components/FileControls'
 import ToolSettings from '../components/ToolSettings'
+import CropPreview from '../components/CropPreview'
 import { defaultSettings, formatSize } from '../lib/types'
 import type { ImageDimensions, OutputFile, Settings } from '../lib/types'
 import type { Tool } from '../lib/tools'
@@ -104,6 +105,14 @@ export default function ToolWorkspace({ tool }: { tool: Tool }) {
         <FilePicker kind={tool.input} multiple={tool.multiple} disabled={busy || validating} hasFiles={files.length > 0} add={add}/>
         {validating && <p role="status" className="field-note">Checking file signatures…</p>}
         {files.length > 0 && <><div className="list-heading"><span>{files.length} {files.length === 1 ? 'file' : 'files'}</span><button className="text-button" disabled={busy || validating} onClick={clear}>Clear all</button></div><ul className="file-list">{files.map((item, index) => <FileRow key={item.id} item={item} index={index} length={files.length} disabled={busy} move={move} remove={remove}/>)}</ul></>}
+        {tool.id === 'crop-image' && files[0] && cropSize && settings.crop && <CropPreview
+          key={files[0].id}
+          file={files[0].file}
+          size={cropSize}
+          crop={settings.crop}
+          disabled={busy || validating}
+          update={crop => update('crop', crop)}
+        />}
         {!files.length && <div className="empty-files"><ShieldCheck size={17}/><span>Your files stay in your browser and are not uploaded.</span></div>}
       </section>
       <section className="workspace-panel settings-panel" aria-label="Processing options">
