@@ -131,7 +131,7 @@ test('image conversion, resize, compression and image-to-PDF', async ({ page }) 
 test('rejects invalid file and fits mobile layout', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
-  await expect(page.locator('.tool-card')).toHaveCount(9)
+  await expect(page.locator('.tool-card')).toHaveCount(10)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   await open(page,'merge-pdf')
   await page.getByLabel('Select files').setInputFiles({name:'fake.pdf',mimeType:'application/pdf',buffer:Buffer.from('not a pdf')})
@@ -143,7 +143,7 @@ test('rejects invalid file and fits mobile layout', async ({ page }) => {
 test('filtered tool rows have no unused grid cells', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
-  for (const [category, count] of [['Image', 5], ['Compression', 2], ['PDF', 6], ['Conversion', 3]] as const) {
+  for (const [category, count] of [['Image', 6], ['Compression', 2], ['PDF', 6], ['Conversion', 3]] as const) {
     await page.getByRole('button', { name: category, exact: true }).click()
     await expect(page.locator('.tool-card')).toHaveCount(count)
     const grid = await page.locator('.tool-grid').boundingBox()
@@ -170,4 +170,86 @@ test('header keeps only the main navigation links on desktop and mobile', async 
     await expect(page.getByRole('link', { name: 'Inspect the source' })).toHaveAttribute('href', 'https://github.com/revanthkrishnamg/zeroupload')
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
   }
+})
+
+test('crop image preserves the selected pixels and exports requested dimensions', async ({ page }) => {
+  await open(page, 'crop-image')
+  await page.getByLabel('Select files').setInputFiles(await imageFixture(page))
+  await expect(page.getByLabel('Width (px)', { exact: true })).toHaveValue('320')
+  await page.getByLabel('Output format').selectOption('image/png')
+  await page.getByLabel('X (px)', { exact: true }).fill('20')
+  await page.getByLabel('Y (px)', { exact: true }).fill('30')
+  await page.getByLabel('Width (px)', { exact: true }).fill('100')
+  await page.getByLabel('Height (px)', { exact: true }).fill('80')
+  await page.getByRole('button', { name: 'Crop Image', exact: true }).click()
+  const result = await download(page)
+  expect(result.name).toBe('sample-cropped.png')
+  expect(result.bytes.subarray(0, 4).toString('hex')).toBe('89504e47')
+  expect(result.bytes.readUInt32BE(16)).toBe(100)
+  expect(result.bytes.readUInt32BE(20)).toBe(80)
+
+  // The first output pixel must be the original pixel at (20, 30).
+  // The generated fixture uses 4px tiles, so (20, 30) is in the (20, 28) tile.
+  const pixel = await page.evaluate(async encoded => {
+    const bytes = Uint8Array.from(atob(encoded), char => char.charCodeAt(0))
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+    try {
+      const canvas = document.createElement('canvas')
+      canvas.width = bitmap.width; canvas.height = bitmap.height
+      const context = canvas.getContext('2d')!
+      context.drawImage(bitmap, 0, 0)
+      return [...context.getImageData(0, 0, 1, 1).data]
+    } finally { bitmap.close() }
+  }, result.bytes.toString('base64'))
+  expect(pixel).toEqual([85, 134, 114, 255])
+  await expect(page.getByRole('img', { name: 'Generated image preview' })).toBeVisible()
+})
+
+test('crop validates bounds and resets when a file is replaced', async ({ page }) => {
+  await open(page, 'crop-image')
+  const fixture = await imageFixture(page)
+  await page.getByLabel('Select files').setInputFiles(fixture)
+  const x = page.getByLabel('X (px)', { exact: true })
+  const width = page.getByLabel('Width (px)', { exact: true })
+  const process = page.getByRole('button', { name: 'Crop Image', exact: true })
+  await expect(width).toHaveValue('320')
+  await x.fill('300')
+  await expect(page.getByRole('alert')).toContainText('outside')
+  await expect(process).toBeDisabled()
+  await x.fill('-1')
+  await expect(page.getByRole('alert')).toContainText('whole-number')
+  await expect(process).toBeDisabled()
+  await x.fill('')
+  await expect(process).toBeDisabled()
+  await page.getByRole('button', { name: 'Reset crop' }).click()
+  await expect(x).toHaveValue('0')
+  await expect(width).toHaveValue('320')
+  await expect(process).toBeEnabled()
+  await width.fill('100')
+  await page.getByLabel('Select files').setInputFiles({ ...fixture, name: 'replacement.png' })
+  await expect(width).toHaveValue('320')
+  await expect(page.getByText('replacement.png', { exact: true })).toBeVisible()
+})
+
+test('dragging the crop preview maps scaled mobile coordinates to source pixels', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, 'crop-image')
+  await page.getByLabel('Select files').setInputFiles(await imageFixture(page))
+  const preview = page.getByTestId('crop-surface')
+  await expect(preview.locator('.crop-selection')).toBeVisible()
+  await preview.scrollIntoViewIfNeeded()
+  const box = (await preview.boundingBox())!
+  await page.mouse.move(box.x + box.width * .75, box.y + box.height * .75)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * .25, box.y + box.height * .25, { steps: 8 })
+  await page.mouse.up()
+  for (const [label, expected] of [['X (px)', 80], ['Y (px)', 50], ['Width (px)', 160], ['Height (px)', 100]] as const) {
+    expect(Math.abs(Number(await page.getByLabel(label, { exact: true }).inputValue()) - expected)).toBeLessThanOrEqual(2)
+  }
+  await page.getByLabel('Output format').selectOption('image/png')
+  await page.getByRole('button', { name: 'Crop Image', exact: true }).click()
+  const result = await download(page)
+  expect(Math.abs(result.bytes.readUInt32BE(16) - 160)).toBeLessThanOrEqual(2)
+  expect(Math.abs(result.bytes.readUInt32BE(20) - 100)).toBeLessThanOrEqual(2)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 })
