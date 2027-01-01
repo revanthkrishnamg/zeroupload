@@ -1,5 +1,6 @@
 import { PDFDocument } from 'pdf-lib'
 import { checkAbort, imageExtension, nextFrame, outputName } from './types'
+import { cropRegionError } from './crop'
 import type { ImageFormat, Settings, Progress, OutputFile } from './types'
 
 const MAX_PIXELS = 32_000_000
@@ -35,6 +36,14 @@ export async function imageOperation(id: string, files: File[], settings: Settin
     const source = await decodeImage(file)
     try {
       let { width, height } = source
+      const crop = id === 'crop-image' ? settings.crop : null
+      if (id === 'crop-image') {
+        if (!crop) throw new Error('Select a crop region first.')
+        const error = cropRegionError(crop, source)
+        if (error) throw new Error(error)
+        width = crop.width
+        height = crop.height
+      }
       if (id === 'resize-image') {
         if (!Number.isSafeInteger(settings.width) || !Number.isSafeInteger(settings.height) || settings.width < 1 || settings.height < 1 || settings.width > 16384 || settings.height > 16384) throw new Error('Enter valid whole-number dimensions between 1 and 16384 pixels.')
         if (settings.keepAspect) {
@@ -44,10 +53,15 @@ export async function imageOperation(id: string, files: File[], settings: Settin
       }
       const { canvas, context } = createCanvas(width, height)
       if (settings.format === 'image/jpeg') { context.fillStyle = 'white'; context.fillRect(0, 0, width, height) }
-      context.imageSmoothingQuality = 'high'; context.drawImage(source.image, 0, 0, width, height)
-      const blob = await canvasBlob(canvas, settings.format, settings.quality)
-      canvas.width = canvas.height = 0
-      const suffix = id === 'resize-image' ? '-' + width + 'x' + height : id === 'compress-image' ? '-compressed' : '-converted'
+      let blob: Blob
+      try {
+        context.imageSmoothingQuality = 'high'
+        if (crop) context.drawImage(source.image, crop.x, crop.y, crop.width, crop.height, 0, 0, width, height)
+        else context.drawImage(source.image, 0, 0, width, height)
+        blob = await canvasBlob(canvas, settings.format, settings.quality)
+        checkAbort(signal)
+      } finally { canvas.width = canvas.height = 0 }
+      const suffix = id === 'crop-image' ? '-cropped' : id === 'resize-image' ? '-' + width + 'x' + height : id === 'compress-image' ? '-compressed' : '-converted'
       if (id === 'compress-image' && blob.size >= file.size) results.push({ name: file.name, blob: file, note: 'Original kept: this quality setting did not reduce its size.' })
       else results.push({ name: outputName(file.name, suffix, imageExtension(settings.format)), blob, note: width + ' × ' + height + ' px' })
     } finally { source.close() }

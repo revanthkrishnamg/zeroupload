@@ -3,11 +3,13 @@ import { ArrowLeft, ArrowRight, CheckCircle2, LoaderCircle, ShieldCheck } from '
 import { FilePicker, FileRow, ResultRow } from '../components/FileControls'
 import type { SelectedFile } from '../components/FileControls'
 import ToolSettings from '../components/ToolSettings'
+import CropPreview from '../components/CropPreview'
 import { defaultSettings, formatSize } from '../lib/types'
-import type { OutputFile, Settings } from '../lib/types'
+import type { ImageDimensions, OutputFile, Settings } from '../lib/types'
 import type { Tool } from '../lib/tools'
 import { validateFile } from '../lib/validation'
 import { processFiles } from '../lib/process'
+import { cropRegionError, fullImageRegion } from '../lib/crop'
 
 export default function ToolWorkspace({ tool }: { tool: Tool }) {
   const [files, setFiles] = useState<SelectedFile[]>([])
@@ -19,6 +21,7 @@ export default function ToolWorkspace({ tool }: { tool: Tool }) {
   const [progress, setProgress] = useState({ done: 0, total: 1, message: '' })
   const [results, setResults] = useState<OutputFile[]>([])
   const [inputSize, setInputSize] = useState(0)
+  const [cropSize, setCropSize] = useState<ImageDimensions>()
   const nextId = useRef(0)
   const controller = useRef<AbortController | null>(null)
   const firstFile = files[0]?.file
@@ -49,21 +52,36 @@ export default function ToolWorkspace({ tool }: { tool: Tool }) {
       try { await validateFile(file, tool.input); accepted.push({ id: nextId.current++, file }) }
       catch (e) { errors.push(e instanceof Error ? e.message : 'Unsupported file.') }
     }
+    // Read the real decoded dimensions before enabling crop controls.
+    let size: ImageDimensions | undefined
+    if (tool.id === 'crop-image' && accepted.length) {
+      try {
+        const { decodeImage } = await import('../lib/images')
+        const source = await decodeImage(accepted[0].file)
+        try { size = { width: source.width, height: source.height } }
+        finally { source.close() }
+      } catch (e) {
+        errors.push(e instanceof Error ? e.message : 'Could not decode the selected image.')
+        accepted.length = 0
+      }
+    }
     if (!mounted.current) return
     if (accepted.length) {
       setFiles(old => tool.multiple ? [...old, ...accepted] : [accepted[0]])
-      setResults([]); setSettings(previous => ({ ...previous, pages: [] }))
+      setCropSize(size)
+      setResults([]); setSettings(previous => ({ ...previous, pages: [], crop: size ? fullImageRegion(size) : null }))
     }
     if (errors.length) setError(errors.join(' '))
     setValidating(false)
   }
-  function remove(id: number) { setFiles(old => old.filter(item => item.id !== id)); setResults([]); setError(''); setSettings(old => ({ ...old, pages: [] })) }
+  function remove(id: number) { setFiles(old => old.filter(item => item.id !== id)); setResults([]); setError(''); setSettings(old => ({ ...old, pages: [], crop: null })); setCropSize(undefined) }
   function move(index: number, direction: -1 | 1) {
     setFiles(old => { const next = [...old]; const target = index + direction; if (target < 0 || target >= next.length) return old; [next[index], next[target]] = [next[target], next[index]]; return next }); setResults([])
   }
-  function clear() { setFiles([]); setResults([]); setError(''); setSettings({ ...defaultSettings }); setPreviewBusy(false) }
+  function clear() { setFiles([]); setResults([]); setError(''); setSettings({ ...defaultSettings }); setPreviewBusy(false); setCropSize(undefined) }
   const total = files.reduce((sum, item) => sum + item.file.size, 0)
-  const disabled = busy || validating || files.length < tool.minFiles || (tool.id === 'organise-pdf' && (!settings.pages.length || previewBusy)) || (tool.id === 'compress-pdf' && !settings.confirmRaster)
+  const cropInvalid = tool.id === 'crop-image' && (!cropSize || !settings.crop || !!cropRegionError(settings.crop, cropSize))
+  const disabled = cropInvalid || busy || validating || files.length < tool.minFiles || (tool.id === 'organise-pdf' && (!settings.pages.length || previewBusy)) || (tool.id === 'compress-pdf' && !settings.confirmRaster)
   async function run() {
     if (disabled) return
     setError(''); setResults([]); setBusy(true); setInputSize(total)
@@ -87,10 +105,18 @@ export default function ToolWorkspace({ tool }: { tool: Tool }) {
         <FilePicker kind={tool.input} multiple={tool.multiple} disabled={busy || validating} hasFiles={files.length > 0} add={add}/>
         {validating && <p role="status" className="field-note">Checking file signatures…</p>}
         {files.length > 0 && <><div className="list-heading"><span>{files.length} {files.length === 1 ? 'file' : 'files'}</span><button className="text-button" disabled={busy || validating} onClick={clear}>Clear all</button></div><ul className="file-list">{files.map((item, index) => <FileRow key={item.id} item={item} index={index} length={files.length} disabled={busy} move={move} remove={remove}/>)}</ul></>}
+        {tool.id === 'crop-image' && files[0] && cropSize && settings.crop && <CropPreview
+          key={files[0].id}
+          file={files[0].file}
+          size={cropSize}
+          crop={settings.crop}
+          disabled={busy || validating}
+          update={crop => update('crop', crop)}
+        />}
         {!files.length && <div className="empty-files"><ShieldCheck size={17}/><span>Your files stay in your browser and are not uploaded.</span></div>}
       </section>
       <section className="workspace-panel settings-panel" aria-label="Processing options">
-        <ToolSettings tool={tool} settings={settings} update={update} busy={busy} previewBusy={previewBusy}/>
+        <ToolSettings tool={tool} settings={settings} update={update} busy={busy || validating} previewBusy={previewBusy} cropSize={cropSize}/>
         {!files.length && <p className="field-note">Add {tool.minFiles > 1 ? 'at least ' + tool.minFiles + ' files' : 'a file'} to begin.</p>}
         <div className="actions-area"><button className="button primary process-button" disabled={disabled} onClick={run}>{busy ? <><LoaderCircle className="spinner" size={19}/> Processing locally</> : <>{tool.action}<ArrowRight size={18}/></>}</button>{busy && <><div className="progress-track"><div style={{ width: Math.round(progress.done / Math.max(1, progress.total) * 100) + '%' }}/></div><div className="progress-label" role="status">{progress.message}<button className="text-button" onClick={() => controller.current?.abort()}>Cancel</button></div></>}</div>
       </section>
